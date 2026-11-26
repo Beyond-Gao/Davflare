@@ -27,7 +27,7 @@ const AUTH = basicAuthHeader(USER, PASS);
 
 function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}) {
   return {
-    BUCKET: bucket.asBucket(),
+    STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
     WEBDAV_USERNAME: USER,
     WEBDAV_PASSWORD: PASS,
     ...extra,
@@ -86,7 +86,7 @@ describe("probeWebDav", () => {
     const bucket = new InMemoryBucket();
     const result = await probeWebDav(
       {
-        BUCKET: bucket.asBucket(),
+        STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
         WEBDAV_USERNAME: "",
         WEBDAV_PASSWORD: "",
       },
@@ -108,7 +108,7 @@ describe("probeWebDav", () => {
     const bucket = new InMemoryBucket();
     const result = await probeWebDav(
       {
-        BUCKET: bucket.asBucket(),
+        STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
         WEBDAV_USERNAME: USER,
         WEBDAV_PASSWORD: "any-configured-secret",
       },
@@ -137,7 +137,7 @@ describe("probeFlags", () => {
 describe("probeSitesHost", () => {
   test("red when required and empty", () => {
     const result = probeSitesHost(
-      { BUCKET: {} as R2Bucket, WEBDAV_USERNAME: "a", WEBDAV_PASSWORD: "b" },
+      { STORAGE_PREFIX: "", BUCKET: {} as R2Bucket, WEBDAV_USERNAME: "a", WEBDAV_PASSWORD: "b" },
       DEFAULT_FEATURE_FLAGS,
       "drive.example.com"
     );
@@ -147,7 +147,7 @@ describe("probeSitesHost", () => {
 
   test("skipped when sites+imageHost off and empty", () => {
     const result = probeSitesHost(
-      { BUCKET: {} as R2Bucket, WEBDAV_USERNAME: "a", WEBDAV_PASSWORD: "b" },
+      { STORAGE_PREFIX: "", BUCKET: {} as R2Bucket, WEBDAV_USERNAME: "a", WEBDAV_PASSWORD: "b" },
       { ...DEFAULT_FEATURE_FLAGS, sites: false, imageHost: false },
       "drive.example.com"
     );
@@ -157,7 +157,7 @@ describe("probeSitesHost", () => {
   test("red when same as drive host", () => {
     const result = probeSitesHost(
       {
-        BUCKET: {} as R2Bucket,
+        STORAGE_PREFIX: "", BUCKET: {} as R2Bucket,
         WEBDAV_USERNAME: "a",
         WEBDAV_PASSWORD: "b",
         SITES_HOST: "drive.example.com",
@@ -171,7 +171,7 @@ describe("probeSitesHost", () => {
   test("green when distinct hostname", () => {
     const result = probeSitesHost(
       {
-        BUCKET: {} as R2Bucket,
+        STORAGE_PREFIX: "", BUCKET: {} as R2Bucket,
         WEBDAV_USERNAME: "a",
         WEBDAV_PASSWORD: "b",
         SITES_HOST: "sites.example.com",

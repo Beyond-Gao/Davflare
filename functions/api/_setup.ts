@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 // Post-deploy green-light checks (pure helpers + runners). Used by GET /api/setup.
 import {
   KEYS_PREFIX,
@@ -41,6 +42,7 @@ export interface SetupResult {
 
 export interface SetupEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
   WEBDAV_PUBLIC_READ?: string;
@@ -183,7 +185,7 @@ export async function probeWebDav(
       body: `<?xml version="1.0" encoding="utf-8"?><D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/></D:prop></D:propfind>`,
     });
     const davEnv: WebDavEnv = {
-      BUCKET: env.BUCKET,
+      BUCKET: getBucket(env),
       WEBDAV_USERNAME: username,
       WEBDAV_PASSWORD: password,
       WEBDAV_PUBLIC_READ: env.WEBDAV_PUBLIC_READ,
@@ -477,9 +479,9 @@ export async function runSetupChecks(
   const requestHost =
     request.headers.get("Host") || url.host || url.hostname;
 
-  const r2 = await probeR2(env.BUCKET);
+  const r2 = await probeR2(getBucket(env));
   const webdav = await probeWebDav(env, origin);
-  const flagsCheck = await probeFlags(env.BUCKET);
+  const flagsCheck = await probeFlags(getBucket(env));
   const flags = flagsCheck.flags || {
     webdav: true,
     mcp: true,
@@ -488,7 +490,7 @@ export async function runSetupChecks(
     imageHost: true,
   };
   const sitesHost = probeSitesHost(env, flags, requestHost);
-  const mcp = await probeMcp(env.BUCKET, flags, origin);
+  const mcp = await probeMcp(getBucket(env), flags, origin);
 
   const checks = [r2, webdav, flagsCheck, sitesHost, mcp];
   return {

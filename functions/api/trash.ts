@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   ensureFolderMarkers,
   isInternalKey,
@@ -7,6 +8,7 @@ import {
 
 interface TrashEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
   /** 回收站保留天数，默认 30；设为 -1 关闭自动清理；0 表示全部视为过期 */
@@ -116,15 +118,15 @@ export const onRequestGet: PagesFunction<TrashEnv> = async (context) => {
   const { request, env } = context;
   if (!(await isSessionOrKeyAuthorized(
     request,
-    env.BUCKET,
+    getBucket(env),
     env.WEBDAV_USERNAME,
     env.WEBDAV_PASSWORD
   ))) {
     return textResponse("Unauthorized", 401);
   }
-  await purgeExpiredTrash(env.BUCKET, retentionDaysFrom(env));
+  await purgeExpiredTrash(getBucket(env), retentionDaysFrom(env));
   return new Response(
-    JSON.stringify(await listTrashItems(env.BUCKET)),
+    JSON.stringify(await listTrashItems(getBucket(env))),
     { headers: { "Content-Type": "application/json" } }
   );
 };
@@ -133,7 +135,7 @@ export const onRequestPost: PagesFunction<TrashEnv> = async (context) => {
   const { request, env } = context;
   if (!(await isSessionOrKeyAuthorized(
     request,
-    env.BUCKET,
+    getBucket(env),
     env.WEBDAV_USERNAME,
     env.WEBDAV_PASSWORD
   ))) {
@@ -151,7 +153,7 @@ export const onRequestDelete: PagesFunction<TrashEnv> = async (context) => {
   const { request, env } = context;
   if (!(await isSessionOrKeyAuthorized(
     request,
-    env.BUCKET,
+    getBucket(env),
     env.WEBDAV_USERNAME,
     env.WEBDAV_PASSWORD
   ))) {
@@ -166,22 +168,22 @@ export const onRequestDelete: PagesFunction<TrashEnv> = async (context) => {
   }
 
   if (body.all) {
-    const objects = await listObjects(env.BUCKET, TRASH_PREFIX);
+    const objects = await listObjects(getBucket(env), TRASH_PREFIX);
     for (const object of objects) {
-      await env.BUCKET.delete(object.key);
+      await getBucket(env).delete(object.key);
     }
     return new Response(null, { status: 204 });
   }
 
   for (const trashKey of body.trashKeys || []) {
     const objects = await listObjects(
-      env.BUCKET,
+      getBucket(env),
       `${TRASH_PREFIX}${trashKey}/`
     );
     for (const object of objects) {
-      await env.BUCKET.delete(object.key);
+      await getBucket(env).delete(object.key);
     }
-    await env.BUCKET.delete(`${TRASH_PREFIX}${trashKey}.json`);
+    await getBucket(env).delete(`${TRASH_PREFIX}${trashKey}.json`);
   }
   return new Response(null, { status: 204 });
 };
@@ -284,7 +286,7 @@ async function handleSoftDelete(request: Request, env: TrashEnv) {
   const keys = body.keys || [];
   if (keys.length === 0) return new Response("Bad Request", { status: 400 });
 
-  const results = await softDeleteKeys(env.BUCKET, keys);
+  const results = await softDeleteKeys(getBucket(env), keys);
 
   return new Response(JSON.stringify({ results }), {
     headers: { "Content-Type": "application/json" },
@@ -307,7 +309,7 @@ async function handleRestore(request: Request, env: TrashEnv) {
 
   for (const trashKey of body.trashKeys || []) {
     const metadataKey = `${TRASH_PREFIX}${trashKey}.json`;
-    const metadataObject = await env.BUCKET.get(metadataKey);
+    const metadataObject = await getBucket(env).get(metadataKey);
     if (metadataObject === null) {
       results.push({ trashKey, status: "error", message: "回收站项目不存在" });
       continue;
@@ -330,7 +332,7 @@ async function handleRestore(request: Request, env: TrashEnv) {
       continue;
     }
 
-    if (await env.BUCKET.head(metadata.originalKey)) {
+    if (await getBucket(env).head(metadata.originalKey)) {
       results.push({
         trashKey,
         status: "conflict",
@@ -340,15 +342,15 @@ async function handleRestore(request: Request, env: TrashEnv) {
     }
 
     for (const item of metadata.items) {
-      const source = await env.BUCKET.get(item.target);
+      const source = await getBucket(env).get(item.target);
       if (source === null) continue;
-      await env.BUCKET.put(item.source, source.body, {
+      await getBucket(env).put(item.source, source.body, {
         httpMetadata: source.httpMetadata,
         customMetadata: source.customMetadata,
       });
-      await env.BUCKET.delete(item.target);
+      await getBucket(env).delete(item.target);
     }
-    await env.BUCKET.delete(metadataKey);
+    await getBucket(env).delete(metadataKey);
 
     // 还原目录内容后，父级目录 marker 可能已随其他删除动作消失，逐级补建；
     // 虚拟目录本身没有可还原的 marker，也要补上。
@@ -356,12 +358,12 @@ async function handleRestore(request: Request, env: TrashEnv) {
     const parent = originalKey.includes("/")
       ? originalKey.slice(0, originalKey.lastIndexOf("/"))
       : "";
-    if (parent) await ensureFolderMarkers(env.BUCKET, parent);
+    if (parent) await ensureFolderMarkers(getBucket(env), parent);
     if (
       metadata.virtualDir &&
-      (await env.BUCKET.head(originalKey)) === null
+      (await getBucket(env).head(originalKey)) === null
     ) {
-      await env.BUCKET.put(originalKey, new Uint8Array(), {
+      await getBucket(env).put(originalKey, new Uint8Array(), {
         httpMetadata: { contentType: "application/x-directory" },
         customMetadata: { resourcetype: "<collection />" },
       });

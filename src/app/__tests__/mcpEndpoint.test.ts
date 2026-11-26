@@ -25,7 +25,7 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}) {
-  return { BUCKET: bucket.asBucket(), ...extra };
+  return { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), ...extra };
 }
 
 async function seedApiKey(bucket: InMemoryBucket) {

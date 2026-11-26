@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   isSessionOrKeyAuthorized,
   jsonResponse,
@@ -17,6 +18,7 @@ import { normalizeSitesHost } from "../_sites";
 
 interface ImagesEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
   SITES_HOST?: string;
@@ -108,18 +110,18 @@ export const onRequestGet: PagesFunction<ImagesEnv> = async (context) => {
   const { request, env } = context;
   if (!(await isSessionOrKeyAuthorized(
       request,
-      env.BUCKET,
+      getBucket(env),
       env.WEBDAV_USERNAME,
       env.WEBDAV_PASSWORD
     ))) {
     return textResponse("Unauthorized", 401);
   }
-  const flags = await loadFeatureFlags(env.BUCKET);
+  const flags = await loadFeatureFlags(getBucket(env));
   if (!flags.imageHost) {
     return new Response("Not Found", { status: 404 });
   }
   const sitesHost = normalizeSitesHost(env.SITES_HOST) || null;
-  const images = await listImages(env.BUCKET, sitesHost);
+  const images = await listImages(getBucket(env), sitesHost);
   return jsonResponse({ sitesHost, images });
 };
 
@@ -127,13 +129,13 @@ export const onRequestPost: PagesFunction<ImagesEnv> = async (context) => {
   const { request, env } = context;
   if (!(await isSessionOrKeyAuthorized(
       request,
-      env.BUCKET,
+      getBucket(env),
       env.WEBDAV_USERNAME,
       env.WEBDAV_PASSWORD
     ))) {
     return textResponse("Unauthorized", 401);
   }
-  const flags = await loadFeatureFlags(env.BUCKET);
+  const flags = await loadFeatureFlags(getBucket(env));
   if (!flags.imageHost) {
     return new Response("Not Found", { status: 404 });
   }
@@ -170,7 +172,7 @@ export const onRequestPost: PagesFunction<ImagesEnv> = async (context) => {
 
   const id = createImageId();
   const name = filename || `image-${id}`;
-  await env.BUCKET.put(imageObjectKey(id), bytes, {
+  await getBucket(env).put(imageObjectKey(id), bytes, {
     httpMetadata: { contentType },
     customMetadata: { name, contentType },
   });
@@ -195,13 +197,13 @@ export const onRequestDelete: PagesFunction<ImagesEnv> = async (context) => {
   const { request, env } = context;
   if (!(await isSessionOrKeyAuthorized(
       request,
-      env.BUCKET,
+      getBucket(env),
       env.WEBDAV_USERNAME,
       env.WEBDAV_PASSWORD
     ))) {
     return textResponse("Unauthorized", 401);
   }
-  const flags = await loadFeatureFlags(env.BUCKET);
+  const flags = await loadFeatureFlags(getBucket(env));
   if (!flags.imageHost) {
     return new Response("Not Found", { status: 404 });
   }
@@ -211,10 +213,10 @@ export const onRequestDelete: PagesFunction<ImagesEnv> = async (context) => {
     return new Response("Bad id", { status: 400 });
   }
   const key = imageObjectKey(id);
-  const existing = await env.BUCKET.head(key);
+  const existing = await getBucket(env).head(key);
   if (existing === null) {
     return new Response("Not Found", { status: 404 });
   }
-  await env.BUCKET.delete(key);
+  await getBucket(env).delete(key);
   return jsonResponse({ id, deleted: true });
 };

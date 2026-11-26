@@ -14,7 +14,7 @@ import {
 import { InMemoryBucket, basicAuthHeader, makeContext } from "../testInMemoryBucket";
 
 function env(bucket: R2Bucket) {
-  return { BUCKET: bucket, WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
+  return { STORAGE_PREFIX: "", BUCKET: bucket, WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
 }
 
 async function post(bucket: R2Bucket, body: unknown) {

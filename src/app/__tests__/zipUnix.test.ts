@@ -242,7 +242,7 @@ describe("#119 zip entries are Unix-made with UTF-8 names", () => {
         new Request(`${HOST}/api/archive?path=${encodeURIComponent("资料/")}`, {
           headers: { Authorization: AUTH },
         }),
-        { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" }
+        { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" }
       )
     );
     expect(response.status).toBe(200);
@@ -265,7 +265,7 @@ describe("#119 zip entries are Unix-made with UTF-8 names", () => {
           headers: { Authorization: AUTH, "Content-Type": "application/json" },
           body: JSON.stringify({ keys: ["资料/测试文件.txt", "资料/子目录/"], base: "资料/" }),
         }),
-        { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" }
+        { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" }
       )
     );
     expect(response.status).toBe(200);
@@ -287,7 +287,7 @@ describe("#119 zip entries are Unix-made with UTF-8 names", () => {
           headers: { Authorization: AUTH, "Content-Type": "application/json" },
           body: JSON.stringify({ keys: ["资料/测试文件.txt"] }),
         }),
-        { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" }
+        { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" }
       )
     );
     expect(response.headers.get("Content-Disposition")).toContain('filename="archive.zip"');
@@ -298,7 +298,7 @@ describe("#119 zip entries are Unix-made with UTF-8 names", () => {
   test("POST /api/archive 拒绝非字符串或内部目录 base", async () => {
     const bucket = new InMemoryBucket();
     seedChinese(bucket);
-    const env = { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" };
+    const env = { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" };
     for (const base of [123, "_$flaredrive$/trash"]) {
       const response = await onRequestPost(
         makeContext(

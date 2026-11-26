@@ -13,7 +13,7 @@ type AnyBucket = InMemoryBucket | { raw: R2Bucket };
 
 function makeEnv(bucket: AnyBucket) {
   return {
-    BUCKET: "raw" in bucket ? bucket.raw : bucket.asBucket(),
+    STORAGE_PREFIX: "", BUCKET: "raw" in bucket ? bucket.raw : bucket.asBucket(),
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
     SITES_HOST: "sites.example.com",

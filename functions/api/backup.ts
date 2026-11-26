@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   authorizeApiKey,
   conflictBackupKey,
@@ -16,6 +17,7 @@ import {
 
 interface BackupEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 async function readBackupPath(request: Request): Promise<string | Response> {
@@ -83,27 +85,27 @@ async function uniqueDirBackupKey(
 
 export const onRequestPost: PagesFunction<BackupEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   const from = await readBackupPath(request);
   if (from instanceof Response) return from;
 
-  const sourceHead = await env.BUCKET.head(from);
+  const sourceHead = await getBucket(env).head(from);
   const sourceIsDir =
     sourceHead !== null
       ? isCollectionObject(sourceHead)
-      : await isPrefixOnlyFolder(env.BUCKET, from);
+      : await isPrefixOnlyFolder(getBucket(env), from);
   if (sourceHead === null && !sourceIsDir) {
     return textResponse("文件不存在", 404);
   }
 
   if (!sourceIsDir) {
-    const to = await uniqueBackupKey(env.BUCKET, from);
-    const copied = await copyThenDelete(env.BUCKET, from, to);
+    const to = await uniqueBackupKey(getBucket(env), from);
+    const copied = await copyThenDelete(getBucket(env), from, to);
     if (copied) return copied;
 
-    await touchLastUsed(env.BUCKET, auth);
+    await touchLastUsed(getBucket(env), auth);
     return jsonResponse({ from, to });
   }
 
@@ -111,11 +113,11 @@ export const onRequestPost: PagesFunction<BackupEnv> = async (context) => {
   const slash = from.lastIndexOf("/");
   const name = slash >= 0 ? from.slice(slash + 1) : from;
   const folder = slash >= 0 ? from.slice(0, slash + 1) : "";
-  const to = await uniqueDirBackupKey(env.BUCKET, folder, name);
+  const to = await uniqueDirBackupKey(getBucket(env), folder, name);
 
-  const moved = await moveDirectory(env.BUCKET, from, to);
+  const moved = await moveDirectory(getBucket(env), from, to);
   if (moved) return moved;
 
-  await touchLastUsed(env.BUCKET, auth);
+  await touchLastUsed(getBucket(env), auth);
   return jsonResponse({ from, to, kind: "directory" });
 };

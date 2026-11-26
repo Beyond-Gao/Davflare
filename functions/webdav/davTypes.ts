@@ -4,6 +4,7 @@ export interface WebDavEnv {
   WEBDAV_PASSWORD: string;
   WEBDAV_PUBLIC_READ?: string;
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   [binding: string]: any;
 }
 

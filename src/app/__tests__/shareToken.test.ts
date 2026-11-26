@@ -24,12 +24,12 @@ const SHARES_PREFIX = "_$flaredrive$/shares/";
 const HOST = "http://drive.example.com";
 
 function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}) {
-  return { BUCKET: bucket.asBucket(), ...extra };
+  return { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), ...extra };
 }
 
 function sharesEnv(bucket: InMemoryBucket) {
   return {
-    BUCKET: bucket.asBucket(),
+    STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
   };

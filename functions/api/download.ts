@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import { contentDisposition } from "./_disposition";
 import { withUtf8Charset } from "../_contentType";
 import {
@@ -12,6 +13,7 @@ import {
 
 interface DownloadEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 function basename(key: string) {
@@ -70,7 +72,7 @@ function calcContentRange(object: R2ObjectBody) {
 
 export const onRequestGet: PagesFunction<DownloadEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   const key = normalizeObjectKey(new URL(request.url).searchParams.get("path"));
@@ -81,15 +83,15 @@ export const onRequestGet: PagesFunction<DownloadEnv> = async (context) => {
   const ranged = request.headers.has("Range");
   if (ranged) {
     try {
-      object = await env.BUCKET.get(key, { range: request.headers });
+      object = await getBucket(env).get(key, { range: request.headers });
     } catch {
-      object = await env.BUCKET.get(key);
+      object = await getBucket(env).get(key);
     }
   } else {
-    object = await env.BUCKET.get(key);
+    object = await getBucket(env).get(key);
   }
   if (object === null) {
-    if (await isPrefixOnlyFolder(env.BUCKET, key)) {
+    if (await isPrefixOnlyFolder(getBucket(env), key)) {
       return textResponse("不能下载目录，请逐个文件下载", 400);
     }
     return textResponse("文件不存在", 404);
@@ -101,7 +103,7 @@ export const onRequestGet: PagesFunction<DownloadEnv> = async (context) => {
     return textResponse("文件不存在", 404);
   }
 
-  await touchLastUsed(env.BUCKET, auth);
+  await touchLastUsed(getBucket(env), auth);
 
   const headers = new Headers();
   const contentType = withUtf8Charset(

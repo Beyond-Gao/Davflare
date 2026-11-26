@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   KEYS_PREFIX,
   StoredApiKey,
@@ -10,6 +11,7 @@ import {
 
 interface KeysEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
 }
@@ -70,7 +72,7 @@ export const onRequestGet: PagesFunction<KeysEnv> = async (context) => {
   if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
-  const keys = await listKeysSorted(env.BUCKET);
+  const keys = await listKeysSorted(getBucket(env));
   return jsonResponse(keys.map(publicKey));
 };
 
@@ -120,7 +122,7 @@ export const onRequestPost: PagesFunction<KeysEnv> = async (context) => {
     lastUsedAt: null,
   };
 
-  await env.BUCKET.put(
+  await getBucket(env).put(
     `${KEYS_PREFIX}${id}.json`,
     JSON.stringify(record),
     { httpMetadata: { contentType: "application/json" } }
@@ -140,6 +142,6 @@ export const onRequestDelete: PagesFunction<KeysEnv> = async (context) => {
 
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return new Response("Bad Request", { status: 400 });
-  await env.BUCKET.delete(`${KEYS_PREFIX}${id}.json`);
+  await getBucket(env).delete(`${KEYS_PREFIX}${id}.json`);
   return new Response(null, { status: 204 });
 };

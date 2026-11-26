@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   authorizeApiKey,
   decodeRawPath,
@@ -11,6 +12,7 @@ import {
 
 interface ListEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 const LIST_LIMIT_MAX = 1000;
@@ -117,7 +119,7 @@ function sortItems(items: ListItem[]): ListItem[] {
 
 export const onRequestGet: PagesFunction<ListEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   const url = new URL(request.url);
@@ -144,7 +146,7 @@ export const onRequestGet: PagesFunction<ListEnv> = async (context) => {
   let folderHead: R2Object | null = null;
   if (folder) {
     const parentKey = folder.replace(/\/$/, "");
-    folderHead = await env.BUCKET.head(parentKey);
+    folderHead = await getBucket(env).head(parentKey);
     if (folderHead !== null && !isCollectionObject(folderHead)) {
       return textResponse("path 是文件，请使用 /api/download 下载", 400);
     }
@@ -154,7 +156,7 @@ export const onRequestGet: PagesFunction<ListEnv> = async (context) => {
   let nextCursor: string | undefined;
 
   if (limit !== undefined) {
-    const listing = await env.BUCKET.list({
+    const listing = await getBucket(env).list({
       prefix: folder,
       delimiter: "/",
       cursor: cursorParam,
@@ -166,7 +168,7 @@ export const onRequestGet: PagesFunction<ListEnv> = async (context) => {
   } else {
     let cursor: string | undefined;
     do {
-      const listing = await env.BUCKET.list({
+      const listing = await getBucket(env).list({
         prefix: folder,
         delimiter: "/",
         cursor,
@@ -187,7 +189,7 @@ export const onRequestGet: PagesFunction<ListEnv> = async (context) => {
     return textResponse("目录不存在", 404);
   }
 
-  await touchLastUsed(env.BUCKET, auth);
+  await touchLastUsed(getBucket(env), auth);
 
   const items = sortItems(Array.from(itemsByKey.values()));
   return jsonResponse(

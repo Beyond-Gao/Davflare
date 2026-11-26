@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   isSessionOrKeyAuthorized,
   textResponse,
@@ -5,6 +6,7 @@ import {
 
 interface SearchEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
 }
@@ -15,7 +17,7 @@ export const onRequestGet: PagesFunction<SearchEnv> = async (context) => {
   if (
     !(await isSessionOrKeyAuthorized(
       request,
-      env.BUCKET,
+      getBucket(env),
       env.WEBDAV_USERNAME,
       env.WEBDAV_PASSWORD
     ))
@@ -62,7 +64,7 @@ export const onRequestGet: PagesFunction<SearchEnv> = async (context) => {
   const SCAN_PAGE = 100;
 
   while (!done) {
-    const listing = await env.BUCKET.list({
+    const listing = await getBucket(env).list({
       cursor,
       prefix,
       limit: SCAN_PAGE,

@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   authorizeApiKey,
   decodeRawPath,
@@ -13,6 +14,7 @@ import {
 
 interface MkdirEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 interface MkdirBody {
@@ -32,7 +34,7 @@ function normalizeDirKey(raw: string | null): string | Response {
 
 export const onRequestPost: PagesFunction<MkdirEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   let rawPath: string | null = context.request.headers.get("X-File-Path");
@@ -52,27 +54,27 @@ export const onRequestPost: PagesFunction<MkdirEnv> = async (context) => {
   const key = normalizeDirKey(rawPath);
   if (key instanceof Response) return key;
 
-  const existing = await env.BUCKET.head(key);
+  const existing = await getBucket(env).head(key);
   if (existing !== null) {
     if (isCollectionObject(existing)) {
-      await touchLastUsed(env.BUCKET, auth);
+      await touchLastUsed(getBucket(env), auth);
       return jsonResponse({ key, created: false, existed: "directory" }, 200);
     }
     return textResponse("同名文件已存在，无法创建目录", 409);
   }
 
-  if (await isPrefixOnlyFolder(env.BUCKET, key)) {
-    await touchLastUsed(env.BUCKET, auth);
+  if (await isPrefixOnlyFolder(getBucket(env), key)) {
+    await touchLastUsed(getBucket(env), auth);
     return jsonResponse({ key, created: false, existed: "prefix" }, 200);
   }
 
   const slash = key.lastIndexOf("/");
-  await ensureFolderMarkers(env.BUCKET, slash >= 0 ? key.slice(0, slash) : "");
-  await env.BUCKET.put(key, new Uint8Array(), {
+  await ensureFolderMarkers(getBucket(env), slash >= 0 ? key.slice(0, slash) : "");
+  await getBucket(env).put(key, new Uint8Array(), {
     httpMetadata: { contentType: "application/x-directory" },
     customMetadata: { resourcetype: "<collection />" },
   });
-  await touchLastUsed(env.BUCKET, auth);
+  await touchLastUsed(getBucket(env), auth);
 
   return jsonResponse({ key, created: true }, 201);
 };

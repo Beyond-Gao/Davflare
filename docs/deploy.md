@@ -41,6 +41,14 @@ Official guide: [Pages Git integration](https://developers.cloudflare.com/pages/
 5. Retry deploy so the binding and env vars apply
 6. Optional: add a custom domain for the drive UI
 
+## Bucket root directory (`STORAGE_PREFIX`)
+
+Everything the drive writes — user files, `sites/`, `agents/`, `bookmarks/`, and all `_$flaredrive$/` metadata — lands under a single configurable top-level folder instead of the R2 bucket root. Default is `davflare` (set in `wrangler.toml` `[vars]`).
+
+- Paths stay the same everywhere else: `/webdav/foo.txt` is stored as `davflare/foo.txt`, and WebDAV / Open API / MCP / CLI / browser clients keep using `foo.txt`. No client change needed.
+- Set it to any folder name (nested is allowed, e.g. `drive/data`); set it to an empty string to write at the bucket root.
+- Changing it does **not** move existing objects — the drive will look empty until you move the data yourself.
+
 ## Wrangler CLI (Pages)
 
 `wrangler.toml` binds R2 as `BUCKET` (default bucket name `webdav`). Change `bucket_name` to your bucket if needed.

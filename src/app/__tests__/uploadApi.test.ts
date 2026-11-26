@@ -25,7 +25,7 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 function makeEnv(bucket: InMemoryBucket) {
-  return { BUCKET: bucket.asBucket() };
+  return { STORAGE_PREFIX: "", BUCKET: bucket.asBucket() };
 }
 
 function authed(

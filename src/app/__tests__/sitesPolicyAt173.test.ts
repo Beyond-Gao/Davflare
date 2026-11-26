@@ -13,7 +13,7 @@ const OLD = new Date("2026-01-01T00:00:00.000Z");
 const MID = new Date("2026-02-01T00:00:00.000Z");
 
 function env(bucket: InMemoryBucket) {
-  return { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
+  return { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
 }
 
 async function publishFolder(bucket: InMemoryBucket, slug: string, source: string) {

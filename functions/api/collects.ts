@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 /**
  * 文件收集链接管理（需登录：Basic 会话或 API key，与 /api/shares 相同）。
  *   GET    /api/collects                    列出全部收集链接
@@ -36,12 +37,13 @@ import {
 
 interface CollectsEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
 }
 
 async function authorized(request: Request, env: CollectsEnv): Promise<boolean> {
-  return isSessionOrKeyAuthorized(request, env.BUCKET, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD);
+  return isSessionOrKeyAuthorized(request, getBucket(env), env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD);
 }
 
 export function collectView(token: string, record: CollectRecord, origin: string, now = Date.now()) {
@@ -76,11 +78,11 @@ export const onRequestGet: PagesFunction<CollectsEnv> = async ({ request, env })
   const items: Array<ReturnType<typeof collectView>> = [];
   let cursor: string | undefined;
   do {
-    const listing = await env.BUCKET.list({ prefix: COLLECTS_PREFIX, cursor });
+    const listing = await getBucket(env).list({ prefix: COLLECTS_PREFIX, cursor });
     for (const object of listing.objects) {
       const token = object.key.slice(COLLECTS_PREFIX.length).replace(/\.json$/, "");
       if (!object.key.endsWith(".json") || !isCollectToken(token)) continue;
-      const loaded = await loadCollect(env.BUCKET, token);
+      const loaded = await loadCollect(getBucket(env), token);
       if (loaded) items.push(collectView(token, loaded.record, origin));
     }
     if (!listing.truncated) break;
@@ -115,7 +117,7 @@ export const onRequestPost: PagesFunction<CollectsEnv> = async ({ request, env }
       return textResponse(`有效期需在 0–${COLLECT_MAX_EXPIRY_HOURS} 小时之间`, 400);
     }
   }
-  if (!(await collectFolderExists(env.BUCKET, folder))) {
+  if (!(await collectFolderExists(getBucket(env), folder))) {
     return textResponse("文件夹不存在", 404);
   }
   const now = Date.now();
@@ -133,7 +135,7 @@ export const onRequestPost: PagesFunction<CollectsEnv> = async ({ request, env }
     pending: {},
   };
   // 新令牌 128 位随机；仍用「仅当不存在」写，绝不覆盖既有记录
-  if (!(await saveCollectRecord(env.BUCKET, token, record, { etagDoesNotMatch: "*" }))) {
+  if (!(await saveCollectRecord(getBucket(env), token, record, { etagDoesNotMatch: "*" }))) {
     return textResponse("Conflict", 409);
   }
   return jsonResponse(collectView(token, record, new URL(request.url).origin, now), 201);
@@ -179,7 +181,7 @@ export const onRequestPatch: PagesFunction<CollectsEnv> = async ({ request, env 
   }
   if (!body || body.disabled !== true) return textResponse("Bad Request", 400);
   const stamp = new Date().toISOString();
-  const result = await stopCollect(env.BUCKET, token, (record) => {
+  const result = await stopCollect(getBucket(env), token, (record) => {
     if (!record.disabledAt) record.disabledAt = stamp;
   });
   if (result === null) return textResponse("Not Found", 404);
@@ -193,12 +195,12 @@ export const onRequestDelete: PagesFunction<CollectsEnv> = async ({ request, env
   if (!token) return textResponse("Bad Request", 400);
   // 先停用（让并发的匿名请求立刻失效并中止进行中的上传），再删记录与残留暂存
   const stamp = new Date().toISOString();
-  const result = await stopCollect(env.BUCKET, token, (record) => {
+  const result = await stopCollect(getBucket(env), token, (record) => {
     if (!record.disabledAt) record.disabledAt = stamp;
   });
   if (result === "conflict") return textResponse("Busy, retry", 503);
-  await env.BUCKET.delete(collectRecordKey(token));
-  const staging = await env.BUCKET.list({ prefix: `${COLLECT_STAGING_PREFIX}${token}/`, limit: 1000 });
-  if (staging.objects.length) await env.BUCKET.delete(staging.objects.map((object) => object.key));
+  await getBucket(env).delete(collectRecordKey(token));
+  const staging = await getBucket(env).list({ prefix: `${COLLECT_STAGING_PREFIX}${token}/`, limit: 1000 });
+  if (staging.objects.length) await getBucket(env).delete(staging.objects.map((object) => object.key));
   return new Response(null, { status: 204 });
 };

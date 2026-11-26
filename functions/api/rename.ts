@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   authorizeApiKey,
   copyThenDelete,
@@ -15,6 +16,7 @@ import {
 
 interface RenameEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 async function readRenameInput(request: Request): Promise<
@@ -63,23 +65,23 @@ async function readRenameInput(request: Request): Promise<
 
 export const onRequestPost: PagesFunction<RenameEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   const input = await readRenameInput(request);
   if (input instanceof Response) return input;
 
-  const sourceHead = await env.BUCKET.head(input.from);
+  const sourceHead = await getBucket(env).head(input.from);
   const sourceIsDir =
     sourceHead !== null
       ? isCollectionObject(sourceHead)
-      : await isPrefixOnlyFolder(env.BUCKET, input.from);
+      : await isPrefixOnlyFolder(getBucket(env), input.from);
   if (sourceHead === null && !sourceIsDir) {
     return textResponse("文件不存在", 404);
   }
 
   if (!sourceIsDir) {
-    const destHead = await env.BUCKET.head(input.to);
+    const destHead = await getBucket(env).head(input.to);
     if (destHead !== null) {
       if (isCollectionObject(destHead)) {
         return textResponse("目标已存在且为目录", 409);
@@ -87,19 +89,19 @@ export const onRequestPost: PagesFunction<RenameEnv> = async (context) => {
       if (!input.overwrite) {
         return textResponse("目标已存在", 409);
       }
-    } else if (await isPrefixOnlyFolder(env.BUCKET, input.to)) {
+    } else if (await isPrefixOnlyFolder(getBucket(env), input.to)) {
       return textResponse("目标已存在且为目录", 409);
     }
 
     const slash = input.to.lastIndexOf("/");
     if (slash > 0) {
-      await ensureFolderMarkers(env.BUCKET, input.to.slice(0, slash + 1));
+      await ensureFolderMarkers(getBucket(env), input.to.slice(0, slash + 1));
     }
 
-    const copied = await copyThenDelete(env.BUCKET, input.from, input.to);
+    const copied = await copyThenDelete(getBucket(env), input.from, input.to);
     if (copied) return copied;
 
-    await touchLastUsed(env.BUCKET, auth);
+    await touchLastUsed(getBucket(env), auth);
     return jsonResponse({ from: input.from, to: input.to });
   }
 
@@ -110,18 +112,18 @@ export const onRequestPost: PagesFunction<RenameEnv> = async (context) => {
   if (input.to === input.from || input.to.startsWith(`${input.from}/`)) {
     return textResponse("目标目录不能是源目录自身或其子路径", 400);
   }
-  const destHead = await env.BUCKET.head(input.to);
-  if (destHead !== null || (await isPrefixOnlyFolder(env.BUCKET, input.to))) {
+  const destHead = await getBucket(env).head(input.to);
+  if (destHead !== null || (await isPrefixOnlyFolder(getBucket(env), input.to))) {
     return textResponse("目标目录已存在", 409);
   }
   const slash = input.to.lastIndexOf("/");
   if (slash > 0) {
-    await ensureFolderMarkers(env.BUCKET, input.to.slice(0, slash + 1));
+    await ensureFolderMarkers(getBucket(env), input.to.slice(0, slash + 1));
   }
 
-  const moved = await moveDirectory(env.BUCKET, input.from, input.to);
+  const moved = await moveDirectory(getBucket(env), input.from, input.to);
   if (moved) return moved;
 
-  await touchLastUsed(env.BUCKET, auth);
+  await touchLastUsed(getBucket(env), auth);
   return jsonResponse({ from: input.from, to: input.to, kind: "directory" });
 };

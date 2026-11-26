@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   isInternalKey,
   jsonResponse,
@@ -8,6 +9,7 @@ import {
 
 interface CountsEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
 }
@@ -68,7 +70,7 @@ export const onRequestPost: PagesFunction<CountsEnv> = async (context) => {
       const key = normalizeDirKey(raw);
       if (key instanceof Response) return;
       try {
-        counts[key] = await countDirectChildren(env.BUCKET, key);
+        counts[key] = await countDirectChildren(getBucket(env), key);
       } catch {
         // 单个目录统计失败静默跳过
       }

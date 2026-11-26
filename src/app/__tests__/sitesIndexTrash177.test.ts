@@ -12,7 +12,7 @@ const AUTH = basicAuthHeader("user", "pass");
 const TRASH = "_$flaredrive$/trash/";
 
 async function post(bucket: InMemoryBucket, body: unknown) {
-  const env = { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
+  const env = { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
   const request = new Request("http://drive.example.com/api/sites", {
     method: "POST",
     headers: { Authorization: AUTH, "Content-Type": "application/json" },

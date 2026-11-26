@@ -19,11 +19,12 @@ const IMAGE_ID = "0123456789abcdef0123456789abcdef";
 
 interface MiddlewareEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   SITES_HOST?: string;
 }
 
 function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}): MiddlewareEnv {
-  return { BUCKET: bucket.asBucket(), ...extra };
+  return { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), ...extra };
 }
 
 function siteRequest(

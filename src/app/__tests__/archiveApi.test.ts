@@ -33,7 +33,7 @@ async function sha256Hex(value: string): Promise<string> {
 
 function makeEnv(bucket: InMemoryBucket) {
   return {
-    BUCKET: bucket.asBucket(),
+    STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
   };

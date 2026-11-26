@@ -24,7 +24,7 @@ function get(bucket: R2Bucket, path: string, options: { method?: string; host?: 
     method: options.method ?? "GET",
     headers: { Host: options.host ?? "sites.example.com", ...(options.headers ?? {}) },
   });
-  return onRequest(makeContext(request, { BUCKET: bucket, ...ENV_EXTRA }, {}));
+  return onRequest(makeContext(request, { STORAGE_PREFIX: "", BUCKET: bucket, ...ENV_EXTRA }, {}));
 }
 
 const HOSTILE = [
@@ -299,7 +299,7 @@ describe("public directory publish marks the site before copying", () => {
     const bucket = new InMemoryBucket();
     bucket.seedDir("inbox");
     bucket.seed([{ key: "inbox/evil.html", body: "<script>alert(1)</script>" }]);
-    const env = { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
+    const env = { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
     const post = (dir: unknown) =>
       onRequestPost(
         makeContext(

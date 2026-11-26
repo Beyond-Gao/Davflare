@@ -13,7 +13,7 @@ const OLD = new Date("2026-01-01T00:00:00.000Z");
 const LATER = new Date("2026-03-01T00:00:00.000Z");
 
 function serve(bucket: InMemoryBucket, path: string, headers: Record<string, string> = {}) {
-  const env = { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
+  const env = { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
   return onRequest(
     makeContext(new Request(`http://sites.example.com${path}`, { headers: { Host: "sites.example.com", ...headers } }), env, {})
   );

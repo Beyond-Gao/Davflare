@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import { contentDisposition } from "./_disposition";
 import { buildZipStream } from "./_zip";
 import {
@@ -11,6 +12,7 @@ import {
 
 interface ArchiveEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
 }
@@ -31,7 +33,7 @@ async function authorizeArchive(
   if (
     !(await isSessionOrKeyAuthorized(
       request,
-      env.BUCKET,
+      getBucket(env),
       env.WEBDAV_USERNAME,
       env.WEBDAV_PASSWORD
     ))
@@ -105,7 +107,7 @@ export const onRequestPost: PagesFunction<ArchiveEnv> = async (context) => {
     return new Response("禁止访问内部目录", { status: 400 });
   }
 
-  return zipResponse(env.BUCKET, selectedKeys, {
+  return zipResponse(getBucket(env), selectedKeys, {
     stripPrefix: base || undefined,
     filename: base ? `${basename(base)}.zip` : "archive.zip",
   });
@@ -121,8 +123,8 @@ export const onRequestGet: PagesFunction<ArchiveEnv> = async (context) => {
   if (keyOrErr instanceof Response) return keyOrErr;
   const key = keyOrErr;
 
-  const head = await env.BUCKET.head(key);
-  const listing = await env.BUCKET.list({
+  const head = await getBucket(env).head(key);
+  const listing = await getBucket(env).list({
     prefix: `${key}/`,
     limit: 1,
   });
@@ -139,7 +141,7 @@ export const onRequestGet: PagesFunction<ArchiveEnv> = async (context) => {
   // 目录：去掉父前缀，zip 根即该文件夹内容（与目录分享一致）。
   // 单文件：整键打进 zip，便于脚本对文件也走同一接口。
   const filename = `${basename(key)}.zip`;
-  return zipResponse(env.BUCKET, [key], {
+  return zipResponse(getBucket(env), [key], {
     stripPrefix: isDir ? key : undefined,
     filename,
   });

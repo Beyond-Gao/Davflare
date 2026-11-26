@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 /**
  * 文件收集链接匿名路由（无需登录，令牌即凭据）：
  *   GET|HEAD /collect/{token}            上传页
@@ -19,6 +20,7 @@ import {
 
 interface CollectEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 function segmentsFromParams(params: Record<string, unknown>): string[] {
@@ -47,7 +49,7 @@ export const onRequest: PagesFunction<CollectEnv> = async (context) => {
     }
     const head = method === "HEAD";
     if (!isCollectToken(token)) return renderCollectMessage("notFound", lang, head);
-    const loaded = await loadCollect(env.BUCKET, token);
+    const loaded = await loadCollect(getBucket(env), token);
     if (!loaded) return renderCollectMessage("notFound", lang, head);
     const status = collectStatus(loaded.record);
     if (status !== "active") return renderCollectMessage(status, lang, head);
@@ -62,12 +64,12 @@ export const onRequest: PagesFunction<CollectEnv> = async (context) => {
   }
   switch (action) {
     case "create":
-      return handleCollectCreate(env.BUCKET, token, request);
+      return handleCollectCreate(getBucket(env), token, request);
     case "part":
-      return handleCollectPart(env.BUCKET, token, request);
+      return handleCollectPart(getBucket(env), token, request);
     case "complete":
-      return handleCollectComplete(env.BUCKET, token, request);
+      return handleCollectComplete(getBucket(env), token, request);
     default:
-      return handleCollectAbort(env.BUCKET, token, request);
+      return handleCollectAbort(getBucket(env), token, request);
   }
 };

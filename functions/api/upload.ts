@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   authorizeApiKey,
   INTERNAL_PREFIX,
@@ -11,6 +12,7 @@ import {
 
 interface UploadEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 const MAX_BYTES = 100 * 1024 * 1024;
@@ -186,7 +188,7 @@ function parsePartNumber(raw: string | null): number | Response {
 
 export const onRequestPost: PagesFunction<UploadEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   const url = new URL(request.url);
@@ -196,14 +198,14 @@ export const onRequestPost: PagesFunction<UploadEnv> = async (context) => {
     const key = multipartFileKey(url.searchParams.get("path"));
     if (key instanceof Response) return key;
     const slash = key.lastIndexOf("/");
-    if (slash > 0) await ensureFolders(env.BUCKET, key.slice(0, slash + 1));
+    if (slash > 0) await ensureFolders(getBucket(env), key.slice(0, slash + 1));
     const contentType = request.headers.get("Content-Type") || "";
-    const multipart = await env.BUCKET.createMultipartUpload(key, {
+    const multipart = await getBucket(env).createMultipartUpload(key, {
       httpMetadata: {
         contentType: contentType || "application/octet-stream",
       },
     });
-    await touchLastUsed(env.BUCKET, auth);
+    await touchLastUsed(getBucket(env), auth);
     return jsonResponse(
       { key: multipart.key, uploadId: multipart.uploadId },
       201
@@ -250,9 +252,9 @@ export const onRequestPost: PagesFunction<UploadEnv> = async (context) => {
       return textResponse("parts 参数不合法", 400);
     }
     try {
-      const multipart = env.BUCKET.resumeMultipartUpload(key, completeUploadId);
+      const multipart = getBucket(env).resumeMultipartUpload(key, completeUploadId);
       const object = await multipart.complete(parts);
-      await touchLastUsed(env.BUCKET, auth);
+      await touchLastUsed(getBucket(env), auth);
       return jsonResponse({
         key: object.key,
         size: object.size,
@@ -272,17 +274,17 @@ export const onRequestPost: PagesFunction<UploadEnv> = async (context) => {
 
   const overwrite = isTruthyParam(url.searchParams.get("overwrite"));
 
-  await ensureFolders(env.BUCKET, folder);
+  await ensureFolders(getBucket(env), folder);
   let fileName = upload.name;
   let overwritten = false;
   if (overwrite) {
-    const existing = await env.BUCKET.head(`${folder}${fileName}`);
+    const existing = await getBucket(env).head(`${folder}${fileName}`);
     if (existing && isCollectionObject(existing)) {
       return textResponse("目标已存在且为目录，无法覆盖", 409);
     }
     if (existing) overwritten = true;
     else {
-      const listing = await env.BUCKET.list({
+      const listing = await getBucket(env).list({
         prefix: `${folder}${fileName}/`,
         limit: 1,
       });
@@ -291,7 +293,7 @@ export const onRequestPost: PagesFunction<UploadEnv> = async (context) => {
       }
     }
   } else {
-    const taken = await listTakenNames(env.BUCKET, folder);
+    const taken = await listTakenNames(getBucket(env), folder);
     fileName = uniqueName(upload.name, taken);
   }
   const key = `${folder}${fileName}`;
@@ -299,10 +301,10 @@ export const onRequestPost: PagesFunction<UploadEnv> = async (context) => {
     return textResponse("禁止写入内部目录", 400);
   }
 
-  await env.BUCKET.put(key, upload.body, {
+  await getBucket(env).put(key, upload.body, {
     httpMetadata: { contentType: upload.contentType },
   });
-  await touchLastUsed(env.BUCKET, auth);
+  await touchLastUsed(getBucket(env), auth);
 
   return jsonResponse(
     {
@@ -319,7 +321,7 @@ export const onRequestPost: PagesFunction<UploadEnv> = async (context) => {
 // —— 分块上传 ②：上传分块（PUT /api/upload?path=&uploadId=&partNumber=，原始请求体）——
 export const onRequestPut: PagesFunction<UploadEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   const url = new URL(request.url);
@@ -332,9 +334,9 @@ export const onRequestPut: PagesFunction<UploadEnv> = async (context) => {
   if (!request.body) return textResponse("缺少分块内容", 400);
 
   try {
-    const multipart = env.BUCKET.resumeMultipartUpload(key, uploadId);
+    const multipart = getBucket(env).resumeMultipartUpload(key, uploadId);
     const part = await multipart.uploadPart(partNumber, request.body);
-    await touchLastUsed(env.BUCKET, auth);
+    await touchLastUsed(getBucket(env), auth);
     return jsonResponse({ partNumber: part.partNumber, etag: part.etag });
   } catch (error) {
     return textResponse((error as Error)?.message || "上传分块失败", 400);
@@ -344,7 +346,7 @@ export const onRequestPut: PagesFunction<UploadEnv> = async (context) => {
 // —— 分块上传 ④：放弃（DELETE /api/upload?path=&uploadId=）——
 export const onRequestDelete: PagesFunction<UploadEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   const url = new URL(request.url);
@@ -354,11 +356,11 @@ export const onRequestDelete: PagesFunction<UploadEnv> = async (context) => {
   if (!uploadId) return textResponse("缺少 uploadId", 400);
 
   try {
-    const multipart = env.BUCKET.resumeMultipartUpload(key, uploadId);
+    const multipart = getBucket(env).resumeMultipartUpload(key, uploadId);
     await multipart.abort();
   } catch {
     // 未知的 uploadId 视为已失效，幂等返回
   }
-  await touchLastUsed(env.BUCKET, auth);
+  await touchLastUsed(getBucket(env), auth);
   return new Response(null, { status: 204 });
 };

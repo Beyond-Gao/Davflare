@@ -44,7 +44,7 @@ const HOST = "http://drive.example.com";
 
 function ownerEnv(bucket: InMemoryBucket | { raw: R2Bucket }) {
   return {
-    BUCKET: bucket instanceof InMemoryBucket ? bucket.asBucket() : bucket.raw,
+    STORAGE_PREFIX: "", BUCKET: bucket instanceof InMemoryBucket ? bucket.asBucket() : bucket.raw,
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
   };
@@ -83,7 +83,7 @@ async function anon(
 ): Promise<Response> {
   const segments = path.split("?")[0].split("/").filter(Boolean);
   const request = new Request(`${HOST}/collect/${path}`, init);
-  return collectRoute(makeContext(request, { BUCKET: bucketOf(bucket) }, { token: segments }));
+  return collectRoute(makeContext(request, { STORAGE_PREFIX: "", BUCKET: bucketOf(bucket) }, { token: segments }));
 }
 
 function postJson(bucket: InMemoryBucket | { raw: R2Bucket }, path: string, body: unknown) {
@@ -348,7 +348,7 @@ describe("token isolation", () => {
     const bucket = freshBucket();
     const token = await newCollect(bucket);
     const res = await shareGet(
-      makeContext(new Request(`${HOST}/share/${token}`), { BUCKET: bucket.asBucket() }, { token })
+      makeContext(new Request(`${HOST}/share/${token}`), { STORAGE_PREFIX: "", BUCKET: bucket.asBucket() }, { token })
     );
     expect(res.status).toBe(404);
     const text = await res.text();

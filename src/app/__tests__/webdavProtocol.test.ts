@@ -44,7 +44,7 @@ const HOST = "http://drive.example.com";
 
 function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}): WebDavEnv {
   return {
-    BUCKET: bucket.asBucket(),
+    STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
     ...extra,

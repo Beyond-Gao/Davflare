@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   authorizeApiKey,
   copyObject,
@@ -11,6 +12,7 @@ import {
 
 interface CopyEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 async function readCopyInput(request: Request): Promise<
@@ -63,17 +65,17 @@ async function readCopyInput(request: Request): Promise<
 
 export const onRequestPost: PagesFunction<CopyEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   const input = await readCopyInput(request);
   if (input instanceof Response) return input;
 
-  const result = await copyObject(env.BUCKET, input.from, input.to, {
+  const result = await copyObject(getBucket(env), input.from, input.to, {
     overwrite: input.overwrite,
   });
   if (result instanceof Response) return result;
 
-  await touchLastUsed(env.BUCKET, auth);
+  await touchLastUsed(getBucket(env), auth);
   return jsonResponse({ from: input.from, to: input.to, copied: true });
 };

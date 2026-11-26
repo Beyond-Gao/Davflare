@@ -64,7 +64,7 @@ function run(handler: PagesFunction<any>, bucket: InMemoryBucket, url: string, i
   // counts 只认网页会话 / Basic；其余接口用 API key（第三方客户端的路径）
   if (!headers.has("Authorization")) headers.set("X-Api-Key", API_KEY);
   if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  return handler(makeContext(new Request(url, { ...init, headers }), { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" }));
+  return handler(makeContext(new Request(url, { ...init, headers }), { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass" }));
 }
 
 const TRICKY = ["Projects/%2e", "Projects/%2e%2e", "Projects/Projects%2Fkeep.txt", "Projects/100%25 off.txt", "Projects/a%5cb.txt"];

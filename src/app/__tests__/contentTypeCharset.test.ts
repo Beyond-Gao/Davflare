@@ -30,7 +30,7 @@ async function sha256Hex(value: string): Promise<string> {
 
 function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}) {
   return {
-    BUCKET: bucket.asBucket(),
+    STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
     ...extra,
@@ -98,7 +98,7 @@ describe("share GET/HEAD 文本响应补 charset", () => {
     const bucket = new InMemoryBucket();
     await seedSharedTextFile(bucket, token);
     const request = new Request(`${HOST}/share/${token}?raw=1`);
-    const response = await shareOnGet(makeContext(request, { BUCKET: bucket.asBucket() }, { token }));
+    const response = await shareOnGet(makeContext(request, { STORAGE_PREFIX: "", BUCKET: bucket.asBucket() }, { token }));
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
   });
@@ -108,7 +108,7 @@ describe("share GET/HEAD 文本响应补 charset", () => {
     const bucket = new InMemoryBucket();
     await seedSharedTextFile(bucket, token);
     const request = new Request(`${HOST}/share/${token}?download=1`);
-    const response = await shareOnGet(makeContext(request, { BUCKET: bucket.asBucket() }, { token }));
+    const response = await shareOnGet(makeContext(request, { STORAGE_PREFIX: "", BUCKET: bucket.asBucket() }, { token }));
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
     expect(response.headers.get("Content-Disposition")).toContain("attachment");
@@ -119,7 +119,7 @@ describe("share GET/HEAD 文本响应补 charset", () => {
     const bucket = new InMemoryBucket();
     await seedSharedTextFile(bucket, token);
     const request = new Request(`${HOST}/share/${token}?download=1`, { method: "HEAD" });
-    const response = await shareOnHead(makeContext(request, { BUCKET: bucket.asBucket() }, { token }));
+    const response = await shareOnHead(makeContext(request, { STORAGE_PREFIX: "", BUCKET: bucket.asBucket() }, { token }));
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
   });
@@ -136,7 +136,7 @@ describe("share GET/HEAD 文本响应补 charset", () => {
       },
     ]);
     const request = new Request(`${HOST}/share/${token}?raw=1`);
-    const response = await shareOnGet(makeContext(request, { BUCKET: bucket.asBucket() }, { token }));
+    const response = await shareOnGet(makeContext(request, { STORAGE_PREFIX: "", BUCKET: bucket.asBucket() }, { token }));
     expect(response.headers.get("Content-Type")).toBe("image/png");
   });
 });

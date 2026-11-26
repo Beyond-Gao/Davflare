@@ -23,7 +23,7 @@ const ORIGIN = "http://drive.example.com";
 
 function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}) {
   return {
-    BUCKET: bucket.asBucket(),
+    STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
     ...extra,
@@ -146,7 +146,7 @@ describe("probeWebDav", () => {
   test("未配置凭据 → skipped", async () => {
     const bucket = new InMemoryBucket();
     const check = await probeWebDav(
-      { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "", WEBDAV_PASSWORD: "" },
+      { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "", WEBDAV_PASSWORD: "" },
       ORIGIN
     );
     expect(check.status).toBe("skipped");
@@ -162,7 +162,7 @@ describe("probeWebDav", () => {
   test("凭据与请求自洽（Basic 头由同组凭据构造，正常路径恒 207）", async () => {
     const bucket = new InMemoryBucket();
     const check = await probeWebDav(
-      { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "wrong" },
+      { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "wrong" },
       ORIGIN
     );
     // 探测请求的 Basic 头取自同一组凭据，认证恒通过；red 只能由后端异常触发
@@ -304,7 +304,7 @@ describe("runSetupChecks 汇总", () => {
     ]);
     const request = new Request(`${ORIGIN}/api/setup`);
     const result = await runSetupChecks(
-      { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "", WEBDAV_PASSWORD: "" },
+      { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "", WEBDAV_PASSWORD: "" },
       request
     );
     const webdav = result.checks.find((c) => c.id === "webdav");

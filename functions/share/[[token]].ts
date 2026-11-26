@@ -1,5 +1,7 @@
+import { getBucket } from "../_storage";
 interface ShareEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 import { buildZipStream } from "../api/_zip";
@@ -443,7 +445,7 @@ export const onRequestPost: PagesFunction<ShareEnv> = async (context) => {
   if (!token) return new Response("Not found", { status: 404 });
   const target = sharePath(token);
 
-  const metadata = await loadMeta(env.BUCKET, token);
+  const metadata = await loadMeta(getBucket(env), token);
   if (metadata === null || !metadata.key) {
     return new Response("分享链接不存在或已撤销", { status: 404 });
   }
@@ -483,7 +485,7 @@ export const onRequestGet: PagesFunction<ShareEnv> = async (context) => {
   if (!token) return new Response("Not found", { status: 404 });
   const target = sharePath(token);
 
-  const metadata = await loadMeta(env.BUCKET, token);
+  const metadata = await loadMeta(getBucket(env), token);
   if (metadata === null) {
     return new Response("分享链接不存在或已撤销", { status: 404 });
   }
@@ -519,7 +521,7 @@ export const onRequestGet: PagesFunction<ShareEnv> = async (context) => {
         previewHref: "",
       });
     }
-    const stream = await buildZipStream(env.BUCKET, [metadata.key], {
+    const stream = await buildZipStream(getBucket(env), [metadata.key], {
       stripPrefix: metadata.key,
     });
     const headers = new Headers();
@@ -531,18 +533,18 @@ export const onRequestGet: PagesFunction<ShareEnv> = async (context) => {
   }
 
   if (!wantsDownload && !wantsRaw) {
-    const head = await env.BUCKET.head(metadata.key);
+    const head = await getBucket(env).head(metadata.key);
     if (head === null) return new Response("File not found", { status: 404 });
     const contentType = head.httpMetadata?.contentType || "application/octet-stream";
     let textBody: string | null = null;
     let textTruncated = false;
     if (isPlainText(contentType)) {
       if (head.size <= TEXT_PREVIEW_MAX_BYTES) {
-        const full = await env.BUCKET.get(metadata.key);
+        const full = await getBucket(env).get(metadata.key);
         if (full === null) return new Response("File not found", { status: 404 });
         textBody = await full.text();
       } else {
-        const partial = await env.BUCKET.get(metadata.key, {
+        const partial = await getBucket(env).get(metadata.key, {
           range: { offset: 0, length: TEXT_PREVIEW_MAX_BYTES },
         });
         if (partial === null || !("text" in partial)) {
@@ -566,7 +568,7 @@ export const onRequestGet: PagesFunction<ShareEnv> = async (context) => {
     });
   }
 
-  const object = await env.BUCKET.get(metadata.key, {
+  const object = await getBucket(env).get(metadata.key, {
     range: request.headers,
   });
   if (object === null || !("body" in object)) {
@@ -613,7 +615,7 @@ export const onRequestHead: PagesFunction<ShareEnv> = async (context) => {
   if (!token) return new Response(null, { status: 404 });
   const target = sharePath(token);
 
-  const metadata = await loadMeta(env.BUCKET, token);
+  const metadata = await loadMeta(getBucket(env), token);
   if (metadata === null || !metadata.key) return new Response(null, { status: 404 });
   if (
     metadata.expiresAt &&
@@ -651,7 +653,7 @@ export const onRequestHead: PagesFunction<ShareEnv> = async (context) => {
     });
   }
 
-  const object = await env.BUCKET.head(metadata.key);
+  const object = await getBucket(env).head(metadata.key);
   if (object === null) return new Response(null, { status: 404 });
 
   const headers = new Headers();

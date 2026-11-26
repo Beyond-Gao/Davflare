@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   hasApiKeyHeader,
   jsonResponse,
@@ -14,6 +15,7 @@ import { normalizeSitesHost } from "../_sites";
 
 interface ConfigEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
   WEBDAV_PUBLIC_READ?: string;
@@ -51,7 +53,7 @@ export const onRequestGet: PagesFunction<ConfigEnv> = async (context) => {
     return textResponse("Unauthorized", 401);
   }
 
-  const flags = await loadFeatureFlags(env.BUCKET);
+  const flags = await loadFeatureFlags(getBucket(env));
   return jsonResponse(configBody(env, flags));
 };
 
@@ -81,9 +83,9 @@ export const onRequestPatch: PagesFunction<ConfigEnv> = async (context) => {
     return new Response(parsed.error, { status: 400 });
   }
 
-  const current = await loadFeatureFlags(env.BUCKET);
+  const current = await loadFeatureFlags(getBucket(env));
   const next = normalizeFeatureFlags({ ...current, ...parsed.patch });
-  await saveFeatureFlags(env.BUCKET, next);
+  await saveFeatureFlags(getBucket(env), next);
   return jsonResponse(configBody(env, next));
 };
 

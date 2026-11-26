@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   authorizeApiKey,
   isCollectionObject,
@@ -11,12 +12,13 @@ import {
 
 interface StatEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 /** 单对象元数据：供 MCP stat 工具与脚本判断存在性/大小/类型 */
 export const onRequestGet: PagesFunction<StatEnv> = async (context) => {
   const { request, env } = context;
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return auth;
 
   const keyResult = normalizeDirKey(
@@ -30,9 +32,9 @@ export const onRequestGet: PagesFunction<StatEnv> = async (context) => {
     return textResponse("禁止访问内部目录", 400);
   }
 
-  const head = await env.BUCKET.head(key);
+  const head = await getBucket(env).head(key);
   if (head === null) {
-    if (await isPrefixOnlyFolder(env.BUCKET, key)) {
+    if (await isPrefixOnlyFolder(getBucket(env), key)) {
       return jsonResponse({ key, kind: "directory", marker: false });
     }
     return textResponse("文件不存在", 404);
@@ -41,7 +43,7 @@ export const onRequestGet: PagesFunction<StatEnv> = async (context) => {
     return jsonResponse({ key, kind: "directory", marker: true });
   }
 
-  await touchLastUsed(env.BUCKET, auth);
+  await touchLastUsed(getBucket(env), auth);
   return jsonResponse({
     key,
     kind: "file",

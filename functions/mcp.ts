@@ -1,3 +1,4 @@
+import { getBucket } from "./_storage";
 import { authorizeApiKey } from "./api/_apikey";
 import { featureDisabledResponse, loadFeatureFlags } from "./_flags";
 import { onRequestPost as copyOnPost } from "./api/copy";
@@ -43,6 +44,7 @@ import {
 
 interface McpEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
 }
 
 type McpContext = EventContext<McpEnv, any, any>;
@@ -315,7 +317,7 @@ function makeApis(context: McpContext): ToolCallApis {
       return sitesOnDelete(withRequest(context, request));
     },
     async sitesEnabled() {
-      const flags = await loadFeatureFlags(context.env.BUCKET);
+      const flags = await loadFeatureFlags(getBucket(context.env));
       return flags.sites;
     },
     async imageList() {
@@ -342,7 +344,7 @@ function makeApis(context: McpContext): ToolCallApis {
       return imagesOnDelete(withRequest(context, request));
     },
     async imageHostEnabled() {
-      const flags = await loadFeatureFlags(context.env.BUCKET);
+      const flags = await loadFeatureFlags(getBucket(context.env));
       return flags.imageHost;
     },
   };
@@ -350,7 +352,7 @@ function makeApis(context: McpContext): ToolCallApis {
 
 export const onRequest: PagesFunction<McpEnv> = async (context) => {
   const { request, env } = context;
-  const flags = await loadFeatureFlags(env.BUCKET);
+  const flags = await loadFeatureFlags(getBucket(env));
   if (!flags.mcp || !flags.apiKey) {
     return featureDisabledResponse();
   }
@@ -369,7 +371,7 @@ export const onRequest: PagesFunction<McpEnv> = async (context) => {
     );
   }
 
-  const auth = await authorizeApiKey(request, env.BUCKET);
+  const auth = await authorizeApiKey(request, getBucket(env));
   if (auth instanceof Response) return withCors(auth);
 
   const raw = await request.text();

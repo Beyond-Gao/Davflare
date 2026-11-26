@@ -1,3 +1,4 @@
+import { getBucket } from "../_storage";
 import {
   isCollectionObject,
   isInternalKey,
@@ -7,6 +8,7 @@ import {
 
 interface SharesEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
 }
@@ -67,13 +69,13 @@ export const onRequestGet: PagesFunction<SharesEnv> = async (context) => {
   const { request, env } = context;
   if (!(await isSessionOrKeyAuthorized(
       request,
-      env.BUCKET,
+      getBucket(env),
       env.WEBDAV_USERNAME,
       env.WEBDAV_PASSWORD
     ))) {
     return textResponse("Unauthorized", 401);
   }
-  return new Response(JSON.stringify(await readShares(env.BUCKET, request)), {
+  return new Response(JSON.stringify(await readShares(getBucket(env), request)), {
     headers: { "Content-Type": "application/json" },
   });
 };
@@ -82,7 +84,7 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
   const { request, env } = context;
   if (!(await isSessionOrKeyAuthorized(
       request,
-      env.BUCKET,
+      getBucket(env),
       env.WEBDAV_USERNAME,
       env.WEBDAV_PASSWORD
     ))) {
@@ -102,12 +104,12 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
   if (!key) return new Response("Bad Request", { status: 400 });
   if (isInternalKey(key)) return new Response("Bad Request", { status: 400 });
 
-  const object = await env.BUCKET.head(key);
+  const object = await getBucket(env).head(key);
   // 目录判定与其他端点一致：contentType 或 resourcetype 任一标记都算目录
   let isDir = isCollectionObject(object);
   if (object === null) {
     // 目录可能没有标记对象（仅前缀），检查是否有子对象
-    const children = await env.BUCKET.list({ prefix: `${key}/`, limit: 1 });
+    const children = await getBucket(env).list({ prefix: `${key}/`, limit: 1 });
     if (children.objects.length === 0) {
       return new Response("File not found", { status: 404 });
     }
@@ -130,7 +132,7 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
     return new Response("提取码需为 4–32 位", { status: 400 });
   }
 
-  await env.BUCKET.put(
+  await getBucket(env).put(
     `${SHARES_PREFIX}${token}.json`,
     JSON.stringify({
       key,
@@ -163,7 +165,7 @@ export const onRequestDelete: PagesFunction<SharesEnv> = async (context) => {
   const { request, env } = context;
   if (!(await isSessionOrKeyAuthorized(
       request,
-      env.BUCKET,
+      getBucket(env),
       env.WEBDAV_USERNAME,
       env.WEBDAV_PASSWORD
     ))) {
@@ -172,6 +174,6 @@ export const onRequestDelete: PagesFunction<SharesEnv> = async (context) => {
 
   const token = new URL(request.url).searchParams.get("token");
   if (!token) return new Response("Bad Request", { status: 400 });
-  await env.BUCKET.delete(`${SHARES_PREFIX}${token}.json`);
+  await getBucket(env).delete(`${SHARES_PREFIX}${token}.json`);
   return new Response(null, { status: 204 });
 };

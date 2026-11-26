@@ -23,7 +23,7 @@ const refKey = (digest: string, path: string) =>
 
 function makeEnv(bucket: InMemoryBucket): WebDavEnv {
   return {
-    BUCKET: bucket.asBucket(),
+    STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
   };

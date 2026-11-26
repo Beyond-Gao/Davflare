@@ -1,3 +1,4 @@
+import { getBucket } from "./_storage";
 import { gateDriveProductRoute, loadFeatureFlags } from "./_flags";
 import {
   imageObjectKey,
@@ -31,6 +32,7 @@ import {
 
 interface MiddlewareEnv {
   BUCKET: R2Bucket;
+  STORAGE_PREFIX?: string;
   SITES_HOST?: string;
 }
 
@@ -63,7 +65,7 @@ async function serveSlugSite(
   if (parsed.redirectToSlash) return sitesSlashRedirect(context.request.url);
   // Password gate runs before any content (and before a future _redirects hook).
   // Load config once up front so SPA/404 reuse it without a second R2 get.
-  const config = await loadSiteConfig(context.env.BUCKET, parsed.slug);
+  const config = await loadSiteConfig(getBucket(context.env), parsed.slug);
   const passwordHash = config?.passwordHash;
   const configPolicyAt = siteConfigPolicyAt(config);
   const privateCache = Boolean(passwordHash);
@@ -81,7 +83,7 @@ async function serveSlugSite(
     return sitesNotFound();
   }
   let policyPromise: Promise<SiteServePolicy> | null = null;
-  const loadPolicy = () => (policyPromise ??= loadSiteServePolicy(context.env.BUCKET, sitePrefix));
+  const loadPolicy = () => (policyPromise ??= loadSiteServePolicy(getBucket(context.env), sitePrefix));
   const forcesDownload = async (objectKey: string): Promise<boolean> => {
     const rel = objectKey.slice(sitePrefix.length);
     if (!siteFileForcesDownload("dir", rel)) return false; // 不是 active 类型 / 是首页：无需读清单
@@ -89,23 +91,23 @@ async function serveSlugSite(
     return siteFileForcesDownload(policy.kind, rel, policy.docsPages);
   };
   if (siteFileForcesDownload("dir", parsed.key.slice(sitePrefix.length))) {
-    policyPromise = loadSiteServePolicy(context.env.BUCKET, sitePrefix);
+    policyPromise = loadSiteServePolicy(getBucket(context.env), sitePrefix);
   }
 
   const key = parsed.key;
-  let object: R2ObjectBody | null = await context.env.BUCKET.get(key);
+  let object: R2ObjectBody | null = await getBucket(context.env).get(key);
   // 文件夹标记对象（MKCOL / 新建文件夹 / 上传 API 建的目录）按目录处理，绝不当空文件 200 返回（#157）
   const folderMarker = isSiteFolderMarker(key, object);
   if (folderMarker) object = null; // 标记对象是 0 字节，不读正文
   if (!object && (parsed.tryIndex || folderMarker) && !key.endsWith("/")) {
     // `/{slug}/sub` 不是文件但 `sub/index.html` 存在：跳到 `/{slug}/sub/`，
     // 否则页面里的相对链接会按上一级目录解析（#145）。只需 head，不读正文。
-    const indexHead = await context.env.BUCKET.head(indexFallbackKey(parsed.key));
+    const indexHead = await getBucket(context.env).head(indexFallbackKey(parsed.key));
     if (indexHead) return sitesSlashRedirect(context.request.url, { privateCache });
   }
   if (!object) {
     if (config?.spa) {
-      const spaObject = await context.env.BUCKET.get(siteSpaKey(parsed.slug));
+      const spaObject = await getBucket(context.env).get(siteSpaKey(parsed.slug));
       if (spaObject) {
         return sitesResponse(
           { body: spaObject.body, httpEtag: spaObject.httpEtag, uploaded: spaObject.uploaded },
@@ -121,7 +123,7 @@ async function serveSlugSite(
       }
       return sitesNotFound();
     }
-    const notFoundObject = await context.env.BUCKET.get(
+    const notFoundObject = await getBucket(context.env).get(
       siteNotFoundKey(parsed.slug)
     );
     // 自定义 404 页只属于普通静态站。生成型站点（公开目录 / 相册 / 文档站）里的 404.html
@@ -168,11 +170,11 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
       });
     }
 
-    const flags = await loadFeatureFlags(context.env.BUCKET);
+    const flags = await loadFeatureFlags(getBucket(context.env));
     const route = resolveSitesHostRoute(url.pathname, flags);
     if (route.kind === "notFound") return sitesNotFound();
     if (route.kind === "image") {
-      return serveImage(context.env.BUCKET, route.id, method === "HEAD");
+      return serveImage(getBucket(context.env), route.id, method === "HEAD");
     }
     return serveSlugSite(context, route);
   }
@@ -196,9 +198,9 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
     path === "/collect" ||
     path.startsWith("/collect/");
   if ((method === "GET" || method === "HEAD") && !skipCustomHostLookup) {
-    const customSlug = await loadSlugForHostname(context.env.BUCKET, host);
+    const customSlug = await loadSlugForHostname(getBucket(context.env), host);
     if (customSlug) {
-      const flags = await loadFeatureFlags(context.env.BUCKET);
+      const flags = await loadFeatureFlags(getBucket(context.env));
       if (!flags.sites) return sitesNotFound();
       const parsed = parseSitesRootPath(path, customSlug);
       if (!parsed.ok) return sitesNotFound();
@@ -213,7 +215,7 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
     url.pathname === "/mcp" ||
     url.pathname.startsWith("/mcp/")
   ) {
-    const flags = await loadFeatureFlags(context.env.BUCKET);
+    const flags = await loadFeatureFlags(getBucket(context.env));
     const blocked = gateDriveProductRoute(url.pathname, flags, context.request);
     if (blocked) return blocked;
   }

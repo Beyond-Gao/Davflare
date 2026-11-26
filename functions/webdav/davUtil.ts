@@ -1,3 +1,4 @@
+import { prefixBucket, storagePrefix } from "../_storage";
 // WebDAV 通用工具：路径解析、集合（目录）判定、缩略图引用计数、条件请求头、
 // 递归列表（listAll）与递归删除（deleteAll）。仅依赖 davTypes。
 import type { DavObject, PagesContext } from "./davTypes";
@@ -96,7 +97,8 @@ function parseBucketPath(context: PagesContext): [R2Bucket, string] {
     .join("/");
 
   const driveId = url.hostname.replace(/\..*/, "");
-  const bucket = env[driveId] || env.BUCKET;
+  // 多桶：主机名首段对应的 binding 优先，否则回退 BUCKET；两者都要套上顶层目录。
+  const bucket = prefixBucket(env[driveId] || env.BUCKET, storagePrefix(env));
   return [bucket, path];
 }
 

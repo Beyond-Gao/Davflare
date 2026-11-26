@@ -11,7 +11,7 @@ const AUTH = basicAuthHeader("user", "pass");
 
 function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}) {
   return {
-    BUCKET: bucket.asBucket(),
+    STORAGE_PREFIX: "", BUCKET: bucket.asBucket(),
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
     SITES_HOST: "sites.example.com",

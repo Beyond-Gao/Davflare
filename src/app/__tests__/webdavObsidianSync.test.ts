@@ -17,7 +17,7 @@ const VAULT = "我的 笔记库";
 const enc = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
 function env(bucket: InMemoryBucket): WebDavEnv {
-  return { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "obsuser", WEBDAV_PASSWORD: "secret" };
+  return { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "obsuser", WEBDAV_PASSWORD: "secret" };
 }
 
 // 与插件一致：每个请求都带 Cache-Control: no-cache

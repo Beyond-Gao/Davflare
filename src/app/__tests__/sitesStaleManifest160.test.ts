@@ -16,7 +16,7 @@ import { InMemoryBucket, basicAuthHeader, makeContext } from "../testInMemoryBuc
 const AUTH = basicAuthHeader("user", "pass");
 
 function env(bucket: InMemoryBucket) {
-  return { BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
+  return { STORAGE_PREFIX: "", BUCKET: bucket.asBucket(), WEBDAV_USERNAME: "user", WEBDAV_PASSWORD: "pass", SITES_HOST: "sites.example.com" };
 }
 
 async function api(bucket: InMemoryBucket, method: string, query = "", body?: unknown) {
